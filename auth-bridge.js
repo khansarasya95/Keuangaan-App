@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+  const DEFAULT_CLIENT_ID = '558338316693-mcepg85vgb72m8p1jn0dfba72ng4i6if.apps.googleusercontent.com';
 
   function getClientId() {
     if (global.CK_GOOGLE_CLIENT_ID && String(global.CK_GOOGLE_CLIENT_ID).trim()) {
