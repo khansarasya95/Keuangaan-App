@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_CLIENT_ID = '558338316693-mcepg85vgb72m8p1jn0dfba72ng4i6if.apps.googleusercontent.com';
+  const DEFAULT_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
 
   function getClientId() {
     if (global.CK_GOOGLE_CLIENT_ID && String(global.CK_GOOGLE_CLIENT_ID).trim()) {
@@ -27,10 +27,19 @@
     gate.setAttribute('aria-hidden', show ? 'false' : 'true');
   }
 
+  function renderBrandTitle(user) {
+    const labelEl = document.getElementById('brandAccountName');
+    if (!labelEl) return;
+    const name = user && (user.displayName || user.emailAddress);
+    labelEl.textContent = name ? String(name).trim() : 'rsy';
+    labelEl.title = name ? String(name).trim() : 'rsy';
+  }
+
   function renderAuthBar(state) {
     const host = document.getElementById('googleAuthBar');
     const user = state && state.user;
     const isLoggedIn = Boolean(user);
+    renderBrandTitle(user);
 
     // Tampilkan layar login penuh saat belum login, sembunyikan saat sudah login
     setLoginGateVisible(!isLoggedIn);
