@@ -6,7 +6,7 @@
   'use strict';
 
   const DEFAULT_CONFIG = {
-    CLIENT_ID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+    CLIENT_ID: '558338316693-mcepg85vgb72m8p1jn0dfba72ng4i6if.apps.googleusercontent.com',
     SCOPE: 'https://www.googleapis.com/auth/drive.file',
     STORAGE_KEY: 'ck_google_auth_session_v1',
     RETRY_DELAYS_MS: [1000, 2000, 4000, 8000]
