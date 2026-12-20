@@ -1,6 +1,6 @@
 /**
  * auth-bridge.js
- * Bridge UI login/logout Google OAuth (Full-screen Login Gate + Dark Glass Auth Bar),
+ * Bridge UI login/logout Google OAuth (Full-screen Login Gate + Avatar Popover di Topbar),
  * status spreadsheet, dan adapter callApi untuk menghubungkan index.html dengan
  * GoogleAuth, SheetsDB, dan FinanceEngine.
  */
@@ -35,47 +35,82 @@
     labelEl.title = name ? String(name).trim() : 'rsy';
   }
 
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderAuthBar(state) {
     const host = document.getElementById('googleAuthBar');
     const user = state && state.user;
     const isLoggedIn = Boolean(user);
-    renderBrandTitle(user);
 
-    // Tampilkan layar login penuh saat belum login, sembunyikan saat sudah login
+    renderBrandTitle(user);
     setLoginGateVisible(!isLoggedIn);
 
-    if (!host) return;
-    if (!isLoggedIn) {
+    // Sembunyikan bar akun panjang yang lama agar beranda tetap bersih
+    if (host) {
       host.style.display = 'none';
       host.innerHTML = '';
+    }
+
+    let wrap = document.getElementById('ckAvatarMenuWrap');
+    if (!isLoggedIn) {
+      if (wrap) wrap.remove();
       return;
     }
 
-    host.style.display = 'block';
+    const actions = document.querySelector('.topbar-actions');
+    if (!actions) return;
+
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'ckAvatarMenuWrap';
+      wrap.style.cssText = 'position:relative;flex-shrink:0;';
+      actions.appendChild(wrap);
+    }
+
     const info = global.SheetsDB ? global.SheetsDB.getSpreadsheetInfo() : {};
     const sheetLink = info.spreadsheetUrl
-      ? `<a href="${info.spreadsheetUrl}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#38BDF8;text-decoration:none;padding:4px 10px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);">Buka Sheet</a>`
+      ? `<a href="${escapeHtml(info.spreadsheetUrl)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.32);color:#7DD3FC;font-size:12px;font-weight:700;text-decoration:none;">Buka Google Sheet</a>`
       : '';
 
-    const avatarHtml = user.photoLink
-      ? `<img src="${user.photoLink}" alt="" style="width:28px;height:28px;border-radius:999px;object-fit:cover;border:1px solid rgba(255,255,255,0.2);">`
-      : `<div style="width:28px;height:28px;border-radius:999px;display:grid;place-items:center;background:rgba(16,185,129,0.2);color:#6EE7B7;font-size:12px;font-weight:800;">${String(user.displayName || 'U').slice(0, 1).toUpperCase()}</div>`;
+    const displayName = escapeHtml(user.displayName || 'Akun Google');
+    const emailAddress = escapeHtml(user.emailAddress || '');
+    const initial = escapeHtml(String(user.displayName || user.emailAddress || 'U').slice(0, 1).toUpperCase());
 
-    host.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#E2E8F0;">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          ${avatarHtml}
-          <div style="min-width:0;line-height:1.25;">
-            <div style="font-weight:700;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;">${user.displayName || 'Akun Google'}</div>
-            <div style="font-size:11px;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;">${user.emailAddress || ''}</div>
-          </div>
+    const avatarImg = user.photoLink
+      ? `<img src="${escapeHtml(user.photoLink)}" alt="Akun" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;">`
+      : `<span style="font-size:13px;font-weight:800;color:#6EE7B7;">${initial}</span>`;
+
+    wrap.innerHTML = `
+      <button type="button" id="btnAvatarToggle" aria-label="Menu Akun" style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid rgba(16,185,129,0.55);background:rgba(15,23,42,0.85);cursor:pointer;display:grid;place-items:center;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.28);">
+        ${avatarImg}
+      </button>
+      <div id="ckAvatarPopover" style="display:none;position:absolute;top:44px;right:0;width:230px;padding:12px;border-radius:16px;background:rgba(15,23,42,0.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,0.14);box-shadow:0 16px 36px rgba(2,6,23,0.75);z-index:80;">
+        <div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:13px;font-weight:800;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${displayName}</div>
+          <div style="font-size:11px;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${emailAddress}</div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <div style="display:grid;gap:7px;">
           ${sheetLink}
-          <button type="button" data-ck-auth="logout" style="padding:4px 10px;border-radius:999px;border:1px solid rgba(244,63,94,0.38);background:rgba(244,63,94,0.12);color:#FDA4AF;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;">Keluar</button>
+          <button type="button" data-ck-auth="logout" style="padding:8px 10px;border-radius:10px;border:1px solid rgba(244,63,94,0.4);background:rgba(244,63,94,0.14);color:#FDA4AF;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">Keluar</button>
         </div>
       </div>
     `;
+
+    const toggleBtn = document.getElementById('btnAvatarToggle');
+    const popover = document.getElementById('ckAvatarPopover');
+    if (toggleBtn && popover) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popover.style.display = popover.style.display === 'none' ? 'block' : 'none';
+      });
+    }
   }
 
   async function signInAndSync() {
@@ -101,6 +136,13 @@
 
   function bindAuthBarEvents() {
     document.addEventListener('click', async (ev) => {
+      // Tutup popover avatar jika klik di luar area menu
+      const wrap = document.getElementById('ckAvatarMenuWrap');
+      const popover = document.getElementById('ckAvatarPopover');
+      if (popover && wrap && !wrap.contains(ev.target)) {
+        popover.style.display = 'none';
+      }
+
       const btn = ev.target.closest('[data-ck-auth]');
       if (!btn) return;
       const mode = btn.getAttribute('data-ck-auth');
@@ -120,6 +162,13 @@
         if (mode === 'login' && document.body.contains(btn)) {
           btn.innerHTML = prevHtml;
         }
+      }
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        const popover = document.getElementById('ckAvatarPopover');
+        if (popover) popover.style.display = 'none';
       }
     });
   }
