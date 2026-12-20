@@ -1,7 +1,8 @@
 /**
  * auth-bridge.js
- * Bridge UI login/logout Google OAuth, status spreadsheet, dan adapter callApi
- * untuk menghubungkan index.html dengan GoogleAuth, SheetsDB, dan FinanceEngine.
+ * Bridge UI login/logout Google OAuth (Full-screen Login Gate + Dark Glass Auth Bar),
+ * status spreadsheet, dan adapter callApi untuk menghubungkan index.html dengan
+ * GoogleAuth, SheetsDB, dan FinanceEngine.
  */
 (function (global) {
   'use strict';
@@ -19,31 +20,53 @@
     return DEFAULT_CLIENT_ID;
   }
 
+  function setLoginGateVisible(show) {
+    const gate = document.getElementById('loginGate');
+    if (!gate) return;
+    gate.classList.toggle('hidden', !show);
+    gate.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+
   function renderAuthBar(state) {
     const host = document.getElementById('googleAuthBar');
-    if (!host) return;
     const user = state && state.user;
+    const isLoggedIn = Boolean(user);
+
+    // Tampilkan layar login penuh saat belum login, sembunyikan saat sudah login
+    setLoginGateVisible(!isLoggedIn);
+
+    if (!host) return;
+    if (!isLoggedIn) {
+      host.style.display = 'none';
+      host.innerHTML = '';
+      return;
+    }
+
+    host.style.display = 'block';
     const info = global.SheetsDB ? global.SheetsDB.getSpreadsheetInfo() : {};
     const sheetLink = info.spreadsheetUrl
-      ? `<a href="${info.spreadsheetUrl}" target="_blank" rel="noopener" style="font-size:12px;color:#0284c7;text-decoration:underline;">Buka Sheet</a>`
+      ? `<a href="${info.spreadsheetUrl}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#38BDF8;text-decoration:none;padding:4px 10px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);">Buka Sheet</a>`
       : '';
 
-    if (user) {
-      host.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
-          ${user.photoLink ? `<img src="${user.photoLink}" alt="" style="width:24px;height:24px;border-radius:9999px;object-fit:cover;">` : ''}
-          <span><strong>${user.displayName || 'Akun Google'}</strong> (${user.emailAddress || ''})</span>
+    const avatarHtml = user.photoLink
+      ? `<img src="${user.photoLink}" alt="" style="width:28px;height:28px;border-radius:999px;object-fit:cover;border:1px solid rgba(255,255,255,0.2);">`
+      : `<div style="width:28px;height:28px;border-radius:999px;display:grid;place-items:center;background:rgba(16,185,129,0.2);color:#6EE7B7;font-size:12px;font-weight:800;">${String(user.displayName || 'U').slice(0, 1).toUpperCase()}</div>`;
+
+    host.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#E2E8F0;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          ${avatarHtml}
+          <div style="min-width:0;line-height:1.25;">
+            <div style="font-weight:700;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;">${user.displayName || 'Akun Google'}</div>
+            <div style="font-size:11px;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;">${user.emailAddress || ''}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           ${sheetLink}
-          <button type="button" data-ck-auth="logout" style="padding:4px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Keluar</button>
+          <button type="button" data-ck-auth="logout" style="padding:4px 10px;border-radius:999px;border:1px solid rgba(244,63,94,0.38);background:rgba(244,63,94,0.12);color:#FDA4AF;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;">Keluar</button>
         </div>
-      `;
-    } else {
-      host.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
-          <button type="button" data-ck-auth="login" style="padding:6px 12px;border-radius:8px;border:0;background:#0f172a;color:#fff;cursor:pointer;">Masuk dengan Google</button>
-        </div>
-      `;
-    }
+      </div>
+    `;
   }
 
   async function signInAndSync() {
@@ -72,9 +95,11 @@
       const btn = ev.target.closest('[data-ck-auth]');
       if (!btn) return;
       const mode = btn.getAttribute('data-ck-auth');
+      const prevHtml = btn.innerHTML;
       try {
         btn.disabled = true;
         if (mode === 'login') {
+          btn.innerHTML = '<span>Menghubungkan...</span>';
           await signInAndSync();
         } else if (mode === 'logout') {
           signOutAndReset();
@@ -83,6 +108,9 @@
         alert(err.message || String(err));
       } finally {
         btn.disabled = false;
+        if (mode === 'login' && document.body.contains(btn)) {
+          btn.innerHTML = prevHtml;
+        }
       }
     });
   }
@@ -127,6 +155,7 @@
     signInAndSync,
     signOutAndReset,
     invokeAction,
-    renderAuthBar
+    renderAuthBar,
+    setLoginGateVisible
   };
 })(window);
