@@ -1,6 +1,8 @@
 /**
  * google-auth.js
  * Autentikasi Google Identity Services (OAuth 2.0 Token Flow) untuk Catatan Keuangan.
+ * Menggunakan localStorage agar profil akun tetap tersimpan saat web dibuka ulang,
+ * serta menangani token expired dengan status needsReauth + login_hint.
  */
 (function (global) {
   'use strict';
@@ -8,7 +10,8 @@
   const DEFAULT_CONFIG = {
     CLIENT_ID: '558338316693-mcepg85vgb72m8p1jn0dfba72ng4i6if.apps.googleusercontent.com',
     SCOPE: 'https://www.googleapis.com/auth/drive.file',
-    STORAGE_KEY: 'ck_google_auth_session_v1',
+    STORAGE_KEY: 'ck_google_auth_session_v2',
+    LEGACY_SESSION_KEY: 'ck_google_auth_session_v1',
     RETRY_DELAYS_MS: [1000, 2000, 4000, 8000]
   };
 
@@ -23,31 +26,52 @@
 
   function loadSession() {
     try {
-      const raw = sessionStorage.getItem(DEFAULT_CONFIG.STORAGE_KEY);
+      let raw = localStorage.getItem(DEFAULT_CONFIG.STORAGE_KEY);
+      if (!raw) {
+        // Migrasi dari sessionStorage versi lama bila ada
+        const legacy = sessionStorage.getItem(DEFAULT_CONFIG.LEGACY_SESSION_KEY);
+        if (legacy) {
+          raw = legacy;
+          localStorage.setItem(DEFAULT_CONFIG.STORAGE_KEY, legacy);
+          sessionStorage.removeItem(DEFAULT_CONFIG.LEGACY_SESSION_KEY);
+        }
+      }
       if (!raw) return;
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.accessToken && Number(parsed.expiresAt) > Date.now()) {
-        _accessToken = parsed.accessToken;
-        _expiresAt = Number(parsed.expiresAt);
+      if (parsed && typeof parsed === 'object') {
         _user = parsed.user || null;
-      } else {
-        sessionStorage.removeItem(DEFAULT_CONFIG.STORAGE_KEY);
+        const exp = Number(parsed.expiresAt) || 0;
+        if (parsed.accessToken && exp > Date.now()) {
+          _accessToken = parsed.accessToken;
+          _expiresAt = exp;
+        } else {
+          // Token expired: kosongkan token, TETAP simpan _user agar akun sama dikenali
+          _accessToken = '';
+          _expiresAt = 0;
+          saveSession();
+        }
       }
     } catch (e) {}
   }
 
   function saveSession() {
     try {
-      if (_accessToken && _expiresAt > Date.now()) {
-        sessionStorage.setItem(DEFAULT_CONFIG.STORAGE_KEY, JSON.stringify({
+      if (_user || (_accessToken && _expiresAt > Date.now())) {
+        localStorage.setItem(DEFAULT_CONFIG.STORAGE_KEY, JSON.stringify({
           accessToken: _accessToken,
           expiresAt: _expiresAt,
           user: _user
         }));
       } else {
-        sessionStorage.removeItem(DEFAULT_CONFIG.STORAGE_KEY);
+        localStorage.removeItem(DEFAULT_CONFIG.STORAGE_KEY);
       }
     } catch (e) {}
+  }
+
+  function expireTokenKeepUser() {
+    _accessToken = '';
+    _expiresAt = 0;
+    saveSession();
   }
 
   function clearSession() {
@@ -55,10 +79,11 @@
     _expiresAt = 0;
     _user = null;
     try {
-      sessionStorage.removeItem(DEFAULT_CONFIG.STORAGE_KEY);
+      localStorage.removeItem(DEFAULT_CONFIG.STORAGE_KEY);
+      sessionStorage.removeItem(DEFAULT_CONFIG.LEGACY_SESSION_KEY);
     } catch (e) {}
     if (typeof _callbacks.onAuthChange === 'function') {
-      _callbacks.onAuthChange(null);
+      _callbacks.onAuthChange(getSessionSnapshot());
     }
   }
 
@@ -70,6 +95,17 @@
 
   function isTokenValid() {
     return Boolean(_accessToken) && Date.now() < _expiresAt;
+  }
+
+  function getSessionSnapshot() {
+    const valid = isTokenValid();
+    return {
+      isSignedIn: valid,
+      needsReauth: Boolean(_user && !valid),
+      accessToken: valid ? _accessToken : '',
+      expiresAt: valid ? _expiresAt : 0,
+      user: _user
+    };
   }
 
   function waitForGis(timeoutMs) {
@@ -122,10 +158,11 @@
           _user = _user || { displayName: 'Pengguna Google', emailAddress: '', photoLink: '' };
         }
         saveSession();
+        const snap = getSessionSnapshot();
         if (typeof _callbacks.onAuthChange === 'function') {
-          _callbacks.onAuthChange({ accessToken: _accessToken, expiresAt: _expiresAt, user: _user });
+          _callbacks.onAuthChange(snap);
         }
-        if (pending) pending.resolve({ accessToken: _accessToken, expiresAt: _expiresAt, user: _user });
+        if (pending) pending.resolve(snap);
       },
       error_callback: (errObj) => {
         const pending = _pendingAuth;
@@ -158,10 +195,11 @@
     if (typeof opts.onAuthChange === 'function') _callbacks.onAuthChange = opts.onAuthChange;
     if (typeof opts.onAuthRequired === 'function') _callbacks.onAuthRequired = opts.onAuthRequired;
     loadSession();
-    return {
-      isSignedIn: isTokenValid(),
-      user: _user
-    };
+    const snap = getSessionSnapshot();
+    if (snap.needsReauth && typeof _callbacks.onAuthRequired === 'function') {
+      _callbacks.onAuthRequired(snap);
+    }
+    return snap;
   }
 
   async function signIn(options) {
@@ -169,18 +207,22 @@
     await initTokenClientIfNeeded();
     return new Promise((resolve, reject) => {
       _pendingAuth = { resolve, reject };
-      _tokenClient.requestAccessToken({
+      const reqOpts = {
         prompt: opts.prompt !== undefined ? opts.prompt : (_user ? '' : 'select_account')
-      });
+      };
+      if (_user && _user.emailAddress) {
+        reqOpts.hint = _user.emailAddress;
+      }
+      _tokenClient.requestAccessToken(reqOpts);
     });
   }
 
   function ensureToken() {
     if (isTokenValid()) return _accessToken;
-    clearSession();
+    expireTokenKeepUser();
     const err = createAuthError();
     if (typeof _callbacks.onAuthRequired === 'function') {
-      _callbacks.onAuthRequired(err);
+      _callbacks.onAuthRequired(getSessionSnapshot());
     }
     throw err;
   }
@@ -222,10 +264,10 @@
       });
 
       if (res.status === 401) {
-        clearSession();
-        const err = createAuthError('Token akses Google kedaluwarsa. Klik Masuk / Sambungkan Ulang Google.');
+        expireTokenKeepUser();
+        const err = createAuthError('Token akses Google kedaluwarsa. Klik Sambungkan Ulang untuk melanjutkan di akun yang sama.');
         if (typeof _callbacks.onAuthRequired === 'function') {
-          _callbacks.onAuthRequired(err);
+          _callbacks.onAuthRequired(getSessionSnapshot());
         }
         throw err;
       }
@@ -263,6 +305,7 @@
     signIn,
     signOut,
     ensureToken,
+    getSessionSnapshot,
     getAccessToken: () => (isTokenValid() ? _accessToken : ''),
     getUser: () => _user,
     isSignedIn: isTokenValid,
