@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0B1120" />
-  <meta name="google-signin-client_id" content="558338316693-mcepg85vgb72m8p1jn0dfba72ng4i6if.apps.googleusercontent.com" />
+  <meta name="google-signin-client_id" content="YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com" />
   <link rel="manifest" href="manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -406,9 +406,140 @@
 }
     @keyframes syncSpin { to { transform: rotate(360deg); } }
       
+
+    /* Full-screen Login Gate Overlay */
+    #loginGate {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.18) 0%, transparent 50%),
+        #0B1120;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #loginGate.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      padding: 28px 24px;
+      border-radius: 28px;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      animation: fadeIn 0.4s ease;
+    }
+    .login-logo {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 14px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #10B981, #06B6D4);
+      color: #04130D;
+      font-size: 1.8rem;
+      font-weight: 800;
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.35);
+    }
+    .login-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #F8FAFC;
+    }
+    .login-subtitle {
+      font-size: 0.82rem;
+      color: #94A3B8;
+      margin: 6px 0 20px;
+      line-height: 1.5;
+    }
+    .login-features {
+      text-align: left;
+      display: grid;
+      gap: 10px;
+      margin-bottom: 22px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.76rem;
+      color: #CBD5E1;
+    }
+    .btn-google-login {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #FFFFFF;
+      color: #0F172A;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+    .btn-google-login:hover {
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
+    }
+    .btn-google-login:active {
+      transform: scale(0.97);
+    }
+    .btn-google-login:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    .login-privacy {
+      font-size: 0.68rem;
+      color: #64748B;
+      margin-top: 14px;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body data-ambient="amber">
+  <div id="loginGate" class="hidden" aria-hidden="true">
+    <div class="login-card">
+      <div class="login-logo">✓</div>
+      <h1 class="login-title">Catatan Keuangan</h1>
+      <p class="login-subtitle">
+        Pantau saldo ATM, anggaran bulanan, dan analisis AI dalam satu aplikasi privat.
+      </p>
+      <div class="login-features">
+        <div>🔒 <strong>Privat 100%:</strong> tersimpan di Google Sheet akun Anda</div>
+        <div>💳 <strong>Multi-Rekening:</strong> sinkronisasi saldo ATM &amp; Tunai</div>
+        <div>📄 <strong>Ekspor PDF &amp; AI:</strong> laporan rapi siap cetak</div>
+      </div>
+      <button type="button" id="btnGoogleGateLogin" data-ck-auth="login" class="btn-google-login">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span>Masuk dengan Google</span>
+      </button>
+      <div class="login-privacy">
+        Dengan masuk, aplikasi hanya membuat &amp; mengelola file spreadsheet miliknya sendiri.
+      </div>
+    </div>
+  </div>
   <div class="ambient-backdrop"></div>
   <div id="toast" class="toast"></div>
 
