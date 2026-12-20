@@ -84,7 +84,7 @@
       margin-bottom: 14px;
     }
     .brand-block { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .brand-title { font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .brand-title { font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; min-width: 0; } .brand-title #brandAccountName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
     .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 10px rgba(16, 185, 129, 0.8); flex-shrink: 0; }
     .status-dot.syncing { background: var(--amber); box-shadow: 0 0 10px rgba(245, 158, 11, 0.85); animation: pulse 1s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
@@ -514,7 +514,7 @@
   </style>
 </head>
 <body data-ambient="amber">
-  <div id="loginGate" aria-hidden="false">
+  <div id="loginGate" class="hidden" aria-hidden="true">
     <div class="login-card">
       <div class="login-logo">✓</div>
       <h1 class="login-title">Catatan Keuangan</h1>
@@ -549,7 +549,7 @@
       <div class="brand-block">
         <div class="brand-title">
           <span id="statusDot" class="status-dot"></span>
-          <span>rsy</span>
+          <span id="brandAccountName">rsy</span>
         </div>
         <div id="heroPeriodeBadge" class="brand-sub">Memuat periode...</div>
       </div>
